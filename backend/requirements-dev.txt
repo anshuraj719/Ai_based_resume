@@ -1,0 +1,8 @@
+# requirements-dev.txt - extra packages for running the tests on your computer.
+# Render does NOT install these; render.yaml uses requirements.txt only.
+#
+#   pip install -r requirements-dev.txt
+#   pytest
+
+-r requirements.txt     # everything the app itself needs
+pytest==9.2.0           # the test runner

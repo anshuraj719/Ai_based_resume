@@ -1,0 +1,196 @@
+/*
+ * Leo.css - the look of the Leo chatbot: launcher button, hint, chat window and bubbles.
+ *
+ * HOW IT FITS
+ *   The markup is in Leo.jsx. Every class here starts with "leo-" on purpose: a plain name
+ *   such as ".ring" or ".filter" would collide with a Tailwind class of the same name and
+ *   change things you did not expect. Keep the prefix on anything you add.
+ *
+ * COLOURS
+ *   Nothing here hard-codes a colour. Everything reads the variables defined in index.css
+ *   (--accent, --panel, --ink, --muted, --line ...), so Leo switches between the light and
+ *   dark themes together with the rest of the page.
+ *
+ * STACKING (z-index) - which thing sits on top when they overlap
+ *   45  the "back to top" button    60  Leo's launcher and chat window    70  the command menu
+ *   59  Leo's hint (just under the launcher)                               80  the "copied" toast
+ *
+ * REDUCED MOTION
+ *   index.css switches off every animation and transition for visitors who ask for less
+ *   motion, and that includes everything in this file. Nothing extra is needed here.
+ *
+ * SECTIONS
+ *   1 Launcher    2 Hint    3 Chat window    4 Header    5 Messages    6 Suggestion chips
+ *   7 Input row   8 Phones
+ */
+
+/* ── 1. Launcher: the round button in the corner ────────────────────────────── */
+/* The safe-area-inset values keep it clear of the notch and home bar on phones. */
+.leo-launch {
+  position: fixed; z-index: 60; width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
+  right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  display: grid; place-items: center; color: rgb(var(--onaccent));
+  background: linear-gradient(135deg, rgb(var(--accent)), rgb(var(--signal)));
+  box-shadow: 0 14px 34px -10px rgb(var(--accent) / .65);
+  transition: transform .3s cubic-bezier(.2,.9,.2,1), box-shadow .3s;
+}
+.leo-launch:hover { transform: translateY(-2px) scale(1.06); }
+.leo-launch:active { transform: scale(.95); }
+.leo-launch.is-open { transform: scale(.92); }
+
+/* The soft ring that pulses around the button to say "I am here".
+   It stops once the chat is open. */
+.leo-pulse {
+  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 0 rgb(var(--accent) / .5); animation: leo-ping 2.6s ease-out infinite;
+}
+.leo-launch.is-open .leo-pulse { animation: none; }
+/* TRY IT: change 16px (how far the ring grows) or 2.6s (how often it pulses). */
+@keyframes leo-ping { 0% { box-shadow: 0 0 0 0 rgb(var(--accent) / .5); } 70%, 100% { box-shadow: 0 0 0 16px rgb(var(--accent) / 0); } }
+
+/* ── 2. Hint: the small "Questions about Anshu? Ask Leo" bubble ────────────── */
+/* It pops in using the "pop" animation from index.css. The sharp bottom-right corner points at
+   the launcher. */
+.leo-nudge {
+  position: fixed; z-index: 59; right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 86px); max-width: calc(100vw - 32px);
+  padding: 10px 16px; border-radius: 16px 16px 4px 16px; border: 1px solid rgb(var(--line)); cursor: pointer;
+  background: rgb(var(--panel)); color: rgb(var(--ink)); font: 600 14px/1.3 Figtree, system-ui, sans-serif;
+  box-shadow: 0 14px 34px -14px rgb(0 0 0 / .45); animation: pop .5s cubic-bezier(.2,.9,.2,1) both;
+}
+.leo-nudge:hover { border-color: rgb(var(--accent)); color: rgb(var(--accent)); }
+
+/* ── 3. Chat window ─────────────────────────────────────────────────────────── */
+/*
+ * The window is always on the page. Closed, it is transparent, shifted down and shrunk a little;
+ * ".is-open" (added by Leo.jsx) fades and slides it into place. It grows out of the launcher's
+ * corner because of transform-origin.
+ *
+ * WHY "visibility 0s .38s" in the transition? Visibility cannot fade, so we delay switching it
+ * to "hidden" until the closing animation has finished (.38s). Once hidden, the window cannot be
+ * clicked or tabbed into. When it opens, ".is-open" sets transition-delay to 0s, so it shows at
+ * once.
+ *
+ * The height uses dvh (the visible height on phones, which shrinks when the browser bar shows)
+ * so the window never runs off the bottom of the screen.
+ */
+.leo-panel {
+  position: fixed; z-index: 60; display: flex; flex-direction: column; overflow: hidden;
+  right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  width: min(392px, calc(100vw - 32px)); height: min(580px, calc(100dvh - 130px - env(safe-area-inset-bottom, 0px)));
+  background: rgb(var(--panel)); color: rgb(var(--ink)); border: 1px solid rgb(var(--line)); border-radius: 22px;
+  box-shadow: 0 30px 70px -20px rgb(0 0 0 / .5);
+  transform-origin: 100% 100%; opacity: 0; visibility: hidden; transform: translateY(16px) scale(.94);
+  transition: transform .38s cubic-bezier(.2,.9,.2,1), opacity .25s, visibility 0s .38s;
+}
+.leo-panel.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+
+/* ── 4. Header: avatar, name and close button ───────────────────────────────── */
+.leo-head {
+  display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px;
+  background: linear-gradient(135deg, rgb(var(--accent) / .14), rgb(var(--signal) / .12));
+  border-bottom: 1px solid rgb(var(--line));
+}
+.leo-avatar {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  color: rgb(var(--onaccent)); background: linear-gradient(135deg, rgb(var(--accent)), rgb(var(--signal)));
+}
+.leo-name { margin: 0; font: 700 17px/1.2 "Bricolage Grotesque", Figtree, system-ui, sans-serif; }
+.leo-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.3; color: rgb(var(--muted)); }
+.leo-x {
+  margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 0; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: rgb(var(--muted));
+}
+.leo-x:hover { background: rgb(var(--soft)); color: rgb(var(--ink)); }
+
+/* ── 5. Messages ────────────────────────────────────────────────────────────── */
+/*
+ * The feed is the only part that scrolls. "min-height: 0" lets it shrink inside the flex column
+ * (without it a long chat would push the input row off the window). "overscroll-behavior: contain"
+ * stops the page behind from scrolling when you reach the end of the chat.
+ */
+.leo-feed {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.leo-row { display: flex; animation: rise .35s cubic-bezier(.2,.9,.2,1) both; }
+.leo-row.me { justify-content: flex-end; }
+
+/* One bubble. "overflow-wrap: anywhere" breaks very long words (such as a URL) instead of
+   stretching the bubble. */
+.leo-bubble {
+  max-width: 88%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.5;
+  overflow-wrap: anywhere; background: rgb(var(--soft)); color: rgb(var(--ink)); border-bottom-left-radius: 6px;
+}
+.leo-row.me .leo-bubble {
+  background: rgb(var(--accent)); color: rgb(var(--onaccent)); border-radius: 18px 18px 6px 18px;
+}
+.leo-bubble.is-error { background: rgb(var(--legacy) / .16); }
+
+/* Paragraphs, bullet lists and bold phrases made by the Reply component in Leo.jsx. Answers are
+   a few short paragraphs, so they get a little room between them to read easily. */
+.leo-bubble p { margin: 0; }
+.leo-bubble p + p, .leo-bubble ul + p, .leo-bubble p + ul { margin-top: 8px; }
+.leo-bubble ul { margin: 0; padding-left: 18px; list-style: disc; }
+.leo-bubble li + li { margin-top: 4px; }
+/* The key phrases Leo highlights. The colour is inherited, so it reads in light and dark. */
+.leo-bubble strong { font-weight: 700; }
+/* Links to Anshu's own email, LinkedIn and GitHub (made by "withLinks" in Leo.jsx). */
+.leo-bubble a { color: rgb(var(--accent)); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.leo-bubble a:hover { text-decoration-thickness: 2px; }
+.leo-bubble a:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 4px; }
+
+/* The blinking cursor shown at the end of an answer while it is still being typed. */
+.leo-bubble.is-typing::after {
+  content: ""; display: inline-block; width: 7px; height: 14px; margin-left: 3px; vertical-align: -2px;
+  background: rgb(var(--accent)); border-radius: 2px; animation: blink .8s steps(2) infinite;
+}
+
+/* The three bouncing dots shown while we wait for the answer. Each dot starts a little later
+   than the last. */
+.leo-dots { display: flex; gap: 5px; align-items: center; padding: 14px 16px; }
+.leo-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--muted)); animation: leo-dot 1.1s ease-in-out infinite; }
+.leo-dots i:nth-child(2) { animation-delay: .15s; }
+.leo-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes leo-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+/* The "Leo is waking up" note shown under the dots when the answer is slow (see SLOW_AFTER_MS in
+   Leo.jsx). */
+.leo-wait { margin: 0; padding: 0 4px; font-size: 12.5px; line-height: 1.4; color: rgb(var(--muted)); animation: fade .4s both; }
+
+/* ── 6. Suggestion chips: the quick questions shown before the first message ── */
+.leo-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.leo-chip {
+  padding: 8px 13px; border-radius: 999px; border: 1px solid rgb(var(--line)); cursor: pointer;
+  background: rgb(var(--bg)); color: rgb(var(--ink)); font: 600 13.5px/1.25 Figtree, system-ui, sans-serif; text-align: left;
+  transition: border-color .2s, color .2s, transform .2s;
+}
+.leo-chip:hover { border-color: rgb(var(--accent)); color: rgb(var(--accent)); transform: translateY(-1px); }
+
+/* ── 7. Input row: text box, send button and the small disclaimer ───────────── */
+.leo-form { display: flex; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid rgb(var(--line)); }
+/* GOTCHA: keep the input at 16px or larger. iPhones zoom the whole page into any smaller text
+   box. */
+.leo-input {
+  flex: 1; min-width: 0; padding: 11px 16px; border-radius: 999px; border: 1px solid rgb(var(--line));
+  background: rgb(var(--bg)); color: rgb(var(--ink)); font: 16px/1.3 Figtree, system-ui, sans-serif;
+}
+.leo-input::placeholder { color: rgb(var(--muted)); }
+.leo-input:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; }
+.leo-send {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: rgb(var(--accent)); color: rgb(var(--onaccent)); transition: transform .2s, opacity .2s;
+}
+.leo-send:hover:not(:disabled) { transform: scale(1.06); }
+.leo-send:disabled { opacity: .4; cursor: default; }
+.leo-note { margin: 0; padding: 2px 16px 12px; font-size: 11.5px; line-height: 1.4; color: rgb(var(--muted)); text-align: center; overflow-wrap: anywhere; }
+
+/* ── 8. Phones: the window becomes a sheet that rises from the bottom edge ──── */
+@media (max-width: 560px) {
+  .leo-panel {
+    right: 0; left: 0; bottom: 0; width: auto; height: min(86dvh, 640px); border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+  }
+  .leo-bubble { max-width: 92%; }
+}

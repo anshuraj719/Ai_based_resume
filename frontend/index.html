@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  index.html - the one page of the site. Vite builds the whole app into this page.
+
+  * The empty <div id="root"> below is where React draws everything (see src/main.jsx).
+  * The title, the description and the "og:" tags are what search results and link previews
+    show. Put your own wording there.
+  * Google Fonts supplies the three typefaces: Bricolage Grotesque for headings, Figtree for
+    body text and JetBrains Mono for small labels. If the fonts fail to load, the CSS falls
+    back to system fonts, so the page still reads fine.
+  * favicon.svg is in the public folder. Vite copies that folder to the root of the site.
+  * TIP: for a picture in link previews, add an og:image meta tag with the full https
+    address of an image.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <!--
+      viewport-fit=cover lets the page extend under a phone's notch. index.css keeps the
+      content clear of it.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Anshu Raj Resume</title>
+    <meta name="description" content="Anshu Raj, developer at TCS working on AI agents, data tooling and backend apps. Interactive resume." />
+
+    <!-- The colour of the browser bar on phones: the light theme's page colour (#f4f6f2). -->
+    <meta name="theme-color" content="#f4f6f2" />
+    <meta property="og:title" content="Anshu Raj Resume" />
+    <meta property="og:description" content="Developer at TCS working on AI agents, data tooling and backend apps." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

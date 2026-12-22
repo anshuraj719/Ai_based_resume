@@ -1,0 +1,81 @@
+# render.yaml - a "Blueprint": it tells Render which services to create, and how.
+#
+# HOW TO USE IT
+#   1. Push this whole repository to GitHub.
+#   2. In the Render dashboard choose  New > Blueprint  and pick the repository.
+#   3. Render lists the two services below and asks for the values marked "sync: false"
+#      (your AI provider's name and your secret API key). Type them there. Render stores
+#      them; they are never written into this file, so this file is safe to commit.
+#   4. Click Apply. After a few minutes both services are live.
+#
+# WHAT GETS CREATED
+#   anshu-raj-leo-api     the Python backend that powers Leo   (a "web service")
+#   anshu-raj-portfolio   the React website                    (a "static site", which never sleeps)
+#
+# THE ADDRESSES
+#   Render builds each address from the service name:
+#     https://anshu-raj-leo-api.onrender.com       the API
+#     https://anshu-raj-portfolio.onrender.com     the website
+#   If a name is already taken, Render adds a random suffix to it. Then follow
+#   README.md > "If your addresses are different".
+#
+# AFTER THE FIRST DEPLOY
+#   Open  https://anshu-raj-leo-api.onrender.com/health
+#   It should show  "chat_ready": true.  If not, its "problem" line says what is missing.
+
+services:
+  # ── 1. The Python API: Leo's brain ─────────────────────────────────────────
+  - type: web
+    name: anshu-raj-leo-api
+    runtime: python
+    # The free plan sleeps after 15 minutes without visitors and needs about a minute to wake.
+    # The website wakes it in advance (see Leo.jsx). To stop it sleeping completely, use "starter".
+    plan: free
+    region: singapore          # the Render region closest to India
+    rootDir: backend           # run every command from the backend/ folder
+    buildCommand: pip install -r requirements.txt
+    # 0.0.0.0 and $PORT are required: Render tells the service which port to listen on.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health   # Render calls this to check that the service is alive
+    envVars:
+      # Render needs the full version number here (three parts).
+      - key: PYTHON_VERSION
+        value: 3.13.5
+
+      # YOU ARE ASKED FOR THESE TWO when you apply the Blueprint.
+      # "sync: false" means "ask me for the value, and do not store it in this file".
+      - key: LLM_PROVIDER      # gemini | groq | mistral | deepseek | openrouter | custom
+        sync: false
+      - key: LLM_API_KEY       # your secret key from the provider
+        sync: false
+
+      # Only this website may call the API. It must match the website's real address.
+      - key: ALLOWED_ORIGINS
+        value: https://anshu-raj-portfolio.onrender.com
+
+      # Using "custom" (a provider that is not in the list)? Add LLM_BASE_URL and LLM_MODEL
+      # on this service's Environment tab. Every optional setting (RATE_LIMIT, DAILY_LIMIT,
+      # LLM_MODEL ...) is explained in backend/.env.example.
+
+  # ── 2. The React website ───────────────────────────────────────────────────
+  - type: web
+    name: anshu-raj-portfolio
+    runtime: static
+    rootDir: frontend          # run every command from the frontend/ folder
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist    # the folder that "npm run build" creates
+    # There is only one page, so no redirect or rewrite rules are needed.
+    envVars:
+      # The Node version the site was tested with.
+      - key: NODE_VERSION
+        value: 22.22.0
+      # Where the browser finds the API. Vite bakes this into the built files, so it must match the
+      # API's real address, and changing it needs a redeploy of the site.
+      - key: VITE_API_URL
+        value: https://anshu-raj-leo-api.onrender.com
+    headers:
+      # Built files get a new name whenever their content changes, so browsers may keep them for
+      # a year.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

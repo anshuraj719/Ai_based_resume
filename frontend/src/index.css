@@ -1,0 +1,846 @@
+/*
+ * index.css - the global stylesheet: colours, base styles and every custom component class.
+ *
+ * HOW STYLING IS SPLIT IN THIS PROJECT
+ *   * Tailwind utility classes (mt-4, text-muted, md:grid-cols-2 ...) are written straight into
+ *     the JSX files.
+ *   * Anything Tailwind cannot express neatly lives HERE as a named class: animations, glows,
+ *     masks and the pointer-following effects. The JSX just uses the names (.spot, .chip ...).
+ *
+ * MAP OF THIS FILE (in order)
+ *   Tailwind entry points -> colour tokens (light and dark) -> base styles -> component classes
+ *   in page order (navigation, buttons, tags, hero, cards, marquee, hero pipeline preview, Nexora
+ *   diagram, terminal, journey, medals, toast and back-to-top, command palette) -> scroll reveal
+ *   and theme change -> keyframes (every animation, in one list) -> reduced motion and small
+ *   screens.
+ *
+ * NOTE: you will see `translate`, `scale` and `rotate` used as separate properties next to
+ * `transform`. They combine with each other instead of overwriting each other, which is what
+ * lets a hover nudge, a scroll reveal and the pointer tilt (set from JavaScript) all work on the
+ * same element at once.
+ */
+
+/* ── Tailwind entry points ───────────────────────────────────────────────── */
+/*
+ * Tailwind replaces each of these three lines with the CSS it generates: first its base
+ * resets, then its component classes, then the utility classes (mt-4, text-muted ...) that
+ * it finds in the JSX files.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Colour tokens ───────────────────────────────────────────────────────── */
+/*
+ * Every colour is stored as three numbers (red green blue) instead of a #hex code. That lets both
+ * this file and Tailwind add transparency: rgb(var(--accent) / .22). tailwind.config.js maps names
+ * like "accent" and "panel" to these variables, so a class such as text-accent follows the theme.
+ *
+ *   --bg       page background           --accent     links, buttons, highlights
+ *   --panel    cards and panels          --onaccent   text on an accent-coloured background
+ *   --soft     quiet fills               --signal     green: success and "modern code"
+ *   --ink      main text                 --legacy     amber: "legacy code" and warnings
+ *   --muted    secondary text
+ *   --line     thin borders and dividers
+ *
+ * Three blocks follow: light (the default), dark when the SYSTEM is dark and the visitor has not
+ * chosen, and dark when the visitor CHOSE dark with the toggle (data-theme on <html>).
+ * GOTCHA: the two dark blocks hold the same values on purpose. If you change a dark colour,
+ * change it in both places.
+ *
+ * TRY IT: change the light --accent below (28 74 222, a blue) to 200 40 80 and every link, button
+ * and highlight in the light theme turns crimson. The dark theme has its own --accent further down.
+ */
+:root {
+  color-scheme: light;
+  --bg: 244 246 242; --panel: 255 255 255; --soft: 232 237 232;
+  --ink: 16 24 22; --muted: 88 98 94; --line: 214 221 215;
+  --accent: 28 74 222; --onaccent: 255 255 255;
+  --signal: 0 132 104; --legacy: 184 108 14;
+}
+
+/* Dark because the SYSTEM is dark, unless the visitor chose light with the toggle. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: 11 15 14; --panel: 18 25 23; --soft: 26 36 33;
+    --ink: 232 240 236; --muted: 146 164 156; --line: 38 52 47;
+    --accent: 126 160 255; --onaccent: 9 14 28;
+    --signal: 72 220 176; --legacy: 255 176 72;
+  }
+}
+
+/* Dark because the visitor CHOSE dark with the toggle. Same values as the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 11 15 14; --panel: 18 25 23; --soft: 26 36 33;
+  --ink: 232 240 236; --muted: 146 164 156; --line: 38 52 47;
+  --accent: 126 160 255; --onaccent: 9 14 28;
+  --signal: 72 220 176; --legacy: 255 176 72;
+}
+
+/* ── Base styles ─────────────────────────────────────────────────────────── */
+/* Tailwind's base layer: defaults for plain HTML elements, with no classes involved. */
+@layer base {
+  /* Smooth scrolling for in-page links. scroll-padding-top leaves room for the sticky
+     navigation bar, so a section's title is not hidden under it when you jump there. */
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    margin: 0;
+    background: rgb(var(--bg));
+    color: rgb(var(--ink));
+    font-family: Figtree, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+
+    /* Space below the footer. The next two lines are the page gutter: at least 16px on each
+       side, and more on phones with a notch or rounded corners (env() reads the safe area). */
+    padding-block: 0 72px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  /* A strip as tall as the phone's top safe area (the notch or status bar), painted in the
+     page colour so content scrolling underneath does not show through. It is 0px tall on
+     desktops. */
+  body::before {
+    content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+    z-index: 50; background: rgb(var(--bg));
+  }
+
+  /* Headings use the display font. Body text uses Figtree (set on body above). Both load
+     from Google Fonts in index.html. */
+  h1, h2, h3, h4 { font-family: "Bricolage Grotesque", Figtree, system-ui, sans-serif; }
+  ::selection { background: rgb(var(--accent) / .22); }
+
+  /* The focus outline shows for keyboard users only (:focus-visible), not on mouse clicks.
+     Please keep it: it is how keyboard users see where they are on the page. */
+  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; border-radius: 8px; }
+}
+
+/* ── Component classes ───────────────────────────────────────────────────── */
+/*
+ * Component styles. These sit outside @layer on purpose, so Tailwind never removes them
+ * when it scans for unused classes (rules inside @layer are only kept if the class is
+ * used in the markup). They follow the page from top to bottom.
+ */
+/* The page's centred column: at most 1120px wide. */
+.wrap { max-width: 1120px; margin: 0 auto; }
+
+/* The small uppercase label above a section title (and in the hero). */
+.eyebrow {
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; font-weight: 600;
+  letter-spacing: .14em; text-transform: uppercase; color: rgb(var(--accent));
+}
+
+/* ── Navigation bar, progress bar and pill buttons ───────────────────────── */
+/* Markup: components/Navbar.jsx. */
+.navbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 40;
+
+  /* The negative margin cancels the page gutter, so the bar's background reaches both screen
+     edges. The padding then puts the content back where it was. */
+  margin-inline: -16px; padding-inline: 16px;
+  background: rgb(var(--bg) / .78);
+  -webkit-backdrop-filter: saturate(1.5) blur(14px); backdrop-filter: saturate(1.5) blur(14px);
+  border-bottom: 1px solid rgb(var(--line));
+}
+
+/* The reading-progress bar. App.jsx sets --p (0 to 1) as you scroll. scaleX makes the bar
+   that fraction of its full width, growing from the left end (transform-origin). */
+.progress {
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px;
+  background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--signal)));
+  transform-origin: 0 50%; transform: scaleX(var(--p, 0));
+}
+.nav-link {
+  position: relative; display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: 14px;
+  color: rgb(var(--muted)); transition: color .2s, background-color .2s;
+}
+
+/* The underline: scaled to nothing until hover or the current section, then it grows
+   from the left. */
+.nav-link::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; border-radius: 2px;
+  background: rgb(var(--accent)); transform: scaleX(0); transform-origin: left;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1);
+}
+.nav-link:hover, .nav-link[aria-current="true"] { color: rgb(var(--ink)); background: rgb(var(--soft)); }
+.nav-link:hover::after, .nav-link[aria-current="true"]::after { transform: scaleX(1); }
+
+/* Small rounded buttons: Search and the theme switch. */
+.pill-btn {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgb(var(--line));
+  background: rgb(var(--panel)); color: rgb(var(--ink)); border-radius: 999px;
+  padding: 6px 12px; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: border-color .2s, translate .2s;
+}
+.pill-btn:hover { border-color: rgb(var(--accent)); translate: 0 -1px; }
+
+/* A keyboard-key look for shortcut hints such as "Ctrl K". */
+.kbd {
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; line-height: 1.3;
+  padding: 2px 6px; border-radius: 6px; border: 1px solid rgb(var(--line));
+  background: rgb(var(--soft)); color: rgb(var(--muted));
+}
+
+/* ── Segmented control with a sliding indicator ──────────────────────────── */
+/* Markup and logic: Segment in components/ui.jsx. It measures the selected button and sets
+   the indicator's transform and width, and the transitions on .seg-ind do the sliding. */
+.seg {
+  position: relative; display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px;
+  max-width: 100%; overflow-x: auto; border: 1px solid rgb(var(--line)); border-radius: 999px;
+  background: rgb(var(--panel)); scrollbar-width: none;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg-ind {
+  position: absolute; top: 4px; bottom: 4px; left: 0; border-radius: 999px;
+  background: rgb(var(--accent)); box-shadow: 0 8px 20px -8px rgb(var(--accent) / .8);
+  transition: transform .5s cubic-bezier(.2,.9,.2,1), width .5s cubic-bezier(.2,.9,.2,1);
+}
+.seg-btn {
+  position: relative; z-index: 1; flex: none; padding: 8px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; white-space: nowrap; color: rgb(var(--muted));
+  transition: color .3s; background: none; border: 0; cursor: pointer;
+}
+.seg-btn:hover { color: rgb(var(--ink)); }
+.seg-btn[aria-pressed="true"] { color: rgb(var(--onaccent)); }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+/* Magnet links (ui.jsx) are moved by JavaScript, using transform. The transition here
+   eases that movement, and will-change tells the browser to get ready for it. */
+.magnet { transition: transform .3s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+.btn-primary {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px;
+  border: 0; border-radius: 12px; padding: 12px 20px; font-weight: 600; cursor: pointer;
+  background: rgb(var(--accent)); color: rgb(var(--onaccent));
+  box-shadow: 0 14px 30px -14px rgb(var(--accent) / .7);
+  transition: scale .2s;
+}
+
+/* The shine: a diagonal stripe of light parked off the left edge. On hover (next rule) it
+   slides across to the right. overflow: hidden on the button clips it. */
+.btn-primary::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .38) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.btn-primary:hover::after { transform: translateX(120%); transition: transform .9s cubic-bezier(.2,.8,.2,1); }
+
+/* Pressed: shrink a little, like a real button. */
+.btn-primary:active, .btn-ghost:active { scale: .97; }
+.btn-primary:disabled { opacity: .65; cursor: default; }
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; padding: 12px 20px;
+  font-weight: 600; border: 1px solid rgb(var(--line)); background: rgb(var(--panel)); color: rgb(var(--ink));
+  cursor: pointer; transition: border-color .2s, scale .2s;
+}
+.btn-ghost:hover { border-color: rgb(var(--accent)); }
+.copy-btn {
+  position: relative; flex: none; border: 1px solid rgb(var(--line)); background: rgb(var(--panel));
+  color: rgb(var(--muted)); border-radius: 8px; padding: 6px 12px; font-size: 14px; cursor: pointer;
+  transition: color .2s, border-color .2s, background-color .2s;
+}
+.copy-btn:hover { color: rgb(var(--ink)); border-color: rgb(var(--accent)); }
+
+/* The Copy component sets data-ok="true" for about 1.6 seconds after a successful copy. */
+.copy-btn[data-ok="true"] { color: rgb(var(--onaccent)); background: rgb(var(--signal)); border-color: rgb(var(--signal)); }
+
+/* ── Tags and the skills search box ──────────────────────────────────────── */
+.tag {
+  display: inline-block; padding: 7px 10px; border-radius: 8px; line-height: 1;
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px;
+  background: rgb(var(--soft)); color: rgb(var(--ink));
+  transition: transform .2s, background-color .2s, color .2s, opacity .3s;
+}
+.tag:hover { transform: translateY(-2px) rotate(-1.5deg); background: rgb(var(--accent)); color: rgb(var(--onaccent)); }
+
+/* Skills that do not match the search fade out instead of disappearing, so nothing jumps
+   around while you type. */
+.tag-dim { opacity: .22; }
+
+/*
+ * The skills search box (see Skills.jsx).
+ * NOTE: Tailwind has a utility with the same name, .filter. Tailwind generates it too, but
+ * it only sets image-effect variables that are all empty, so it changes nothing and the
+ * two rules combine without trouble. If you ever add a Tailwind effect class (such as
+ * blur-sm) to this input, rename this class first.
+ */
+.filter {
+  border: 1px solid rgb(var(--line)); background: rgb(var(--panel)); color: rgb(var(--ink));
+  border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 16px;
+}
+.filter:focus { border-color: rgb(var(--accent)); outline: none; box-shadow: 0 0 0 3px rgb(var(--accent) / .18); }
+
+/* ── Hero ────────────────────────────────────────────────────────────────── */
+/*
+ * The hero card is built in layers. From back to front: .hero-grid (graph paper), the
+ * .blob colours, .hero-canvas (the dot network from Backdrop.jsx), then the real content.
+ */
+/* isolation: isolate gives the hero its own stacking context. The layers behind its content
+   use negative z-index values, and without this they could slip behind the page. */
+.hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgb(var(--line)); border-radius: 28px; background: rgb(var(--panel));
+}
+
+/* Graph paper made from two 1px gradient lines every 32px. The layer is oversized
+   (inset -40px) and drifts one cell (32px) per loop, so the repeat is seamless and its
+   edges never show. The mask fades it out away from the top left. */
+.hero-grid {
+  position: absolute; inset: -40px; z-index: -3; pointer-events: none;
+  background-image:
+    linear-gradient(rgb(var(--line) / .75) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--line) / .75) 1px, transparent 1px);
+  background-size: 32px 32px; animation: drift 26s linear infinite;
+  -webkit-mask-image: radial-gradient(ellipse at 28% 18%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 28% 18%, #000 25%, transparent 78%);
+}
+
+/* The soft colour blobs. --px and --py (set by Hero.jsx from the pointer position, -1 to
+   1) are multiplied by --k, each blob's own strength, so the blobs shift at different
+   rates and in different directions. */
+.blob {
+  position: absolute; z-index: -2; border-radius: 999px; filter: blur(56px); pointer-events: none;
+  translate: calc(var(--px, 0) * var(--k, 20px)) calc(var(--py, 0) * var(--k, 20px));
+  transition: translate .6s ease-out;
+}
+.blob-a { width: 340px; height: 340px; left: -90px; top: -100px; background: rgb(var(--accent) / .42); animation: float-a 14s ease-in-out infinite; --k: 28px; }
+.blob-b { width: 300px; height: 300px; right: -70px; bottom: -90px; background: rgb(var(--signal) / .38); animation: float-b 17s ease-in-out infinite; --k: -24px; }
+.blob-c { width: 220px; height: 220px; right: 30%; top: -70px; background: rgb(var(--legacy) / .32); animation: float-a 21s ease-in-out infinite reverse; --k: 16px; }
+.hero-canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+/* Entrance animation. Hero.jsx gives each element a number in --d and the delay is 90ms
+   per number, so the hero builds itself piece by piece. */
+.enter {
+  animation: enter .85s cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: calc(var(--d, 0) * 90ms + 80ms);
+}
+
+/* The pipeline card shifts a little AGAINST the pointer (negative multipliers), which adds
+   depth. .hero-bob is a separate wrapper that bobs up and down by itself. */
+.hero-float { translate: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px); transition: translate .5s ease-out; }
+.hero-bob { animation: bob 7s ease-in-out infinite; }
+
+/* ── Name: one span per letter ───────────────────────────────────────────── */
+/* Hero.jsx splits the name into letters. Each letter has its position in --i, which
+   staggers its entrance (55ms per letter). */
+.name { display: flex; flex-wrap: wrap; column-gap: .26em; row-gap: 0; }
+.name-word { display: inline-flex; }
+.nl {
+  display: inline-block; padding-bottom: .08em;
+  animation: letter .95s cubic-bezier(.2,.9,.2,1) both;
+  animation-delay: calc(var(--i) * 55ms + 150ms);
+  transition: translate .25s cubic-bezier(.2,.8,.2,1);
+}
+.nl:hover { translate: 0 -.12em; }
+
+/* Where the browser can clip a background to the shape of the text, each letter gets a
+   gradient band that slowly sweeps through (the "sheen" animation). The second delay is a
+   different negative number for each letter (--i x -170ms), so the band travels across
+   the name instead of flashing on every letter at once. Elsewhere the letters keep their
+   normal text colour, which is why this sits inside @supports: it avoids invisible text in
+   browsers that cannot do it. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .nl {
+    background: linear-gradient(100deg, rgb(var(--ink)) 0 36%, rgb(var(--accent)) 50%, rgb(var(--signal)) 64%, rgb(var(--ink)) 78% 100%) 0 0 / 320% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    animation: letter .95s cubic-bezier(.2,.9,.2,1) both, sheen 6s linear infinite;
+    animation-delay: calc(var(--i) * 55ms + 150ms), calc(var(--i) * -170ms);
+  }
+}
+
+/* One word of a Words sentence (ui.jsx): it rises in 22ms after the word before it. */
+.word { display: inline-block; animation: word .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 22ms); }
+
+/* The small pulsing green dot (the "ping" keyframes draw the expanding glow). */
+.live-dot {
+  width: 8px; height: 8px; border-radius: 999px; display: inline-block;
+  background: rgb(var(--signal)); animation: ping 2.2s infinite;
+}
+
+/* The rotating word: the box clips the word, and .roll slides each new one up into view. */
+.roll-box {
+  display: inline-block; overflow: hidden; vertical-align: bottom; white-space: nowrap;
+  height: 1.3em; line-height: 1.3em; color: rgb(var(--accent));
+}
+.roll { display: inline-block; animation: roll .6s cubic-bezier(.2,.8,.2,1) both; }
+
+/* ── Spotlight card: a soft glow and a lit edge follow the pointer ───────── */
+/*
+ * ui.jsx (SpotCard) writes the pointer position into --mx and --my. Two pseudo-elements
+ * use it: ::before is a soft glow inside the card and ::after is a bright edge. Both are
+ * invisible until you hover.
+ */
+.spot {
+  position: relative; isolation: isolate; border-radius: 18px;
+  border: 1px solid rgb(var(--line)); background: rgb(var(--panel));
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .3s;
+}
+.spot::before, .spot::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.spot::before {
+  inset: 0; z-index: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--accent) / .14), transparent 62%);
+}
+
+/* The lit edge. The gradient fills the whole card, then the mask cuts away everything but a
+   1px frame: one mask layer covers the inside of the card, the other covers the whole
+   card, and mask-composite: exclude keeps only the area where exactly one of them is
+   opaque, which is the 1px padding around the edge. */
+.spot::after {
+  inset: -1px; padding: 1px; z-index: 2;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--accent)), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.spot:hover::before, .spot:hover::after { opacity: 1; }
+
+/* Keeps the card's own content above the glow layers. */
+.spot > * { position: relative; z-index: 1; }
+
+/* ── Rotating light around a card edge ───────────────────────────────────── */
+/*
+ * A conic gradient starts at the angle --angle, and the "angle" keyframes turn --angle from
+ * 0 to 360 degrees. Browsers cannot animate an ordinary custom property, so @property tells
+ * them that --angle is an angle, which makes the animation possible. Where @property is not
+ * supported the light simply stays still. The same mask trick as .spot::after leaves only
+ * the edge visible.
+ */
+@property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.glow-border { position: relative; border-radius: 22px; background: rgb(var(--panel)); }
+.glow-border::before {
+  content: ""; position: absolute; inset: -1.5px; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--angle), transparent 0 52%, rgb(var(--accent)) 74%, rgb(var(--signal)) 90%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: angle 5s linear infinite;
+}
+
+/* ── Skill marquee ───────────────────────────────────────────────────────── */
+/* Markup: components/Ticker.jsx (its header explains how the endless loop works). */
+.marquee {
+  overflow: hidden; padding-block: 6px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+
+/* The track is as wide as its two copies of the list. Sliding it left by 50% moves exactly
+   one copy, so the loop is seamless. */
+.marquee-track { display: flex; width: max-content; animation: marquee 46s linear infinite; }
+.marquee.rev .marquee-track { animation-direction: reverse; animation-duration: 54s; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* padding-right equals the gap, so the space between the two copies matches the space
+   between names. That is what makes the 50% shift land exactly on the second copy. */
+.marquee-set { display: flex; gap: 12px; padding-right: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid rgb(var(--line)); background: rgb(var(--panel)); white-space: nowrap;
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px;
+  transition: transform .25s, border-color .25s, background-color .25s, color .25s;
+}
+
+/* The coloured dot in front of a name. Ticker.jsx sets its colour in --c. */
+.chip i { width: 7px; height: 7px; border-radius: 99px; background: var(--c, rgb(var(--accent))); }
+.chip:hover { transform: translateY(-3px); border-color: rgb(var(--accent)); background: rgb(var(--accent)); color: rgb(var(--onaccent)); }
+
+/* ── Hero pipeline preview (CSS only) ────────────────────────────────────── */
+/*
+ * One 4.8 second loop. Each agent node runs "lit" and starts later than the one before
+ * (.s1 at 0s, .s2 at 1.2s, .s3 at 2.4s), so they light up in turn. The modern-code node
+ * runs "arrive" and glows near the end of the loop. The dots on the links (.pipe-link i)
+ * flow downward with staggered delays.
+ */
+.pipe-card { box-shadow: 0 30px 60px -32px rgb(var(--accent) / .5); }
+.pipe { display: flex; flex-direction: column; margin-top: 20px; }
+.pipe-node {
+  position: relative; border: 1px solid rgb(var(--line)); background: rgb(var(--panel));
+  border-radius: 14px; padding: 12px 16px; min-width: 0;
+}
+.pipe-node b { display: block; font-family: "Bricolage Grotesque", Figtree, sans-serif; font-size: 17px; }
+.pipe-node span { display: block; font-size: 14px; color: rgb(var(--muted)); }
+.pipe-node.legacy { border-style: dashed; border-color: rgb(var(--legacy)); }
+.pipe-node.legacy b { color: rgb(var(--legacy)); }
+.pipe-node.modern { border-color: rgb(var(--signal)); animation: arrive 4.8s infinite; }
+.pipe-node.modern b { color: rgb(var(--signal)); }
+.pipe-node.agent { animation: lit 4.8s infinite; will-change: transform; }
+.pipe-node.s1 { animation-delay: 0s; }
+.pipe-node.s2 { animation-delay: 1.2s; }
+.pipe-node.s3 { animation-delay: 2.4s; }
+.pipe-link { position: relative; height: 30px; margin-inline: 24px; }
+.pipe-link::before {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+  transform: translateX(-50%); background: rgb(var(--line));
+}
+.pipe-link i {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+  border-radius: 999px; background: rgb(var(--accent)); animation: flowdot 1.6s linear infinite;
+  box-shadow: 0 0 12px rgb(var(--accent) / .9);
+}
+.pipe-link.l2 i { animation-delay: -.4s; }
+.pipe-link.l3 i { animation-delay: -.8s; }
+.pipe-link.l4 i { animation-delay: -1.2s; }
+
+/* ── Nexora flow diagram ─────────────────────────────────────────────────── */
+/*
+ * Nexora.jsx describes each stop with data attributes, and this CSS reacts to them:
+ *   data-kind    legacy, agent or modern
+ *   data-sel     "true" for the agent whose card is shown
+ *   data-state   idle, active (working now) or done
+ * "done" adds a tick badge and "active" adds a spinning ring. The connector (.flow-link)
+ * fills once it has the class "on". On phones the stops stack top to bottom. From 1024px
+ * up they sit in a row (the media query at the end of this section).
+ */
+.flow { padding: 22px; }
+.flow-row { position: relative; display: flex; flex-direction: column; align-items: stretch; }
+.flow-node {
+  position: relative; display: flex; align-items: center; gap: 14px; min-width: 0;
+  padding: 14px 16px; border-radius: 16px; border: 1px solid rgb(var(--line));
+  background: rgb(var(--panel)); color: rgb(var(--ink)); text-align: left; font: inherit;
+  transition: border-color .35s, box-shadow .35s, transform .35s;
+}
+button.flow-node { cursor: pointer; }
+button.flow-node:hover { transform: translateY(-2px); border-color: rgb(var(--accent)); }
+.flow-node b { display: block; font-family: "Bricolage Grotesque", Figtree, sans-serif; font-size: 17px; line-height: 1.2; }
+.flow-node small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: rgb(var(--muted)); }
+.flow-node[data-kind="legacy"] { border-style: dashed; border-color: rgb(var(--legacy) / .75); }
+.flow-node[data-sel="true"] { border-color: rgb(var(--accent)); box-shadow: 0 0 0 4px rgb(var(--accent) / .13); }
+.flow-node[data-state="active"] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 0 5px rgb(var(--accent) / .18), 0 20px 40px -20px rgb(var(--accent) / .7);
+}
+.flow-node[data-state="done"] { border-color: rgb(var(--signal)); border-style: solid; }
+.flow-node[data-state="done"]::after {
+  content: "\2713"; position: absolute; top: -9px; right: -9px; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  background: rgb(var(--signal)); color: rgb(var(--onaccent)); animation: pop-in .4s cubic-bezier(.2,.9,.2,1) both;
+}
+.flow-ic {
+  position: relative; flex: none; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+  background: rgb(var(--soft)); color: rgb(var(--muted)); transition: background-color .35s, color .35s;
+}
+.flow-node[data-kind="legacy"] .flow-ic { color: rgb(var(--legacy)); }
+.flow-node[data-kind="modern"] .flow-ic { color: rgb(var(--signal)); }
+.flow-node[data-sel="true"] .flow-ic { color: rgb(var(--accent)); }
+.flow-node[data-state="active"] .flow-ic { background: rgb(var(--accent)); color: rgb(var(--onaccent)); }
+.flow-node[data-state="done"] .flow-ic { background: rgb(var(--signal) / .16); color: rgb(var(--signal)); }
+.flow-node[data-state="active"] .flow-ic::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 17px; border: 2px solid transparent;
+  border-top-color: rgb(var(--accent)); animation: rot 1s linear infinite;
+}
+.flow-link { position: relative; flex: none; width: 2px; height: 32px; margin: 0 auto; background: rgb(var(--line)); }
+.flow-link::before {
+  content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(var(--accent)), rgb(var(--signal)));
+  transform: scaleY(0); transform-origin: top; transition: transform .7s cubic-bezier(.2,.8,.2,1);
+}
+.flow-link.on::before { transform: scaleY(1); }
+.flow-link i {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 99px;
+  background: rgb(var(--accent)); box-shadow: 0 0 12px rgb(var(--accent) / .9); opacity: .55;
+  animation: packet-y 2.6s linear infinite;
+}
+.flow-link.on i { opacity: 1; animation-duration: 1s; }
+@media (min-width: 1024px) {
+  .flow-row { flex-direction: row; align-items: center; }
+  .flow-node { flex: 1 1 0; flex-direction: column; text-align: center; gap: 10px; padding: 18px 12px; }
+  .flow-link { width: 44px; height: 2px; margin: 0; }
+  .flow-link::before { transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--signal))); }
+  .flow-link.on::before { transform: scaleX(1); }
+  .flow-link i { animation-name: packet-x; }
+}
+
+/* ── Terminal log ────────────────────────────────────────────────────────── */
+/* The Nexora log window. --k (0 to 1, set in Nexora.jsx) is the share of lines printed so
+   far. It scales the thin progress bar at the top of the window. */
+.term { background: rgb(var(--soft)); overflow: hidden; border-radius: 14px; border: 1px solid rgb(var(--line)); }
+.term .dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; margin-right: 6px; }
+.term-bar { height: 2px; background: rgb(var(--line)); }
+.term-bar i {
+  display: block; height: 100%; transform-origin: left; transform: scaleX(var(--k, 0));
+  background: linear-gradient(90deg, rgb(var(--accent)), rgb(var(--signal)));
+  transition: transform .6s cubic-bezier(.2,.8,.2,1);
+}
+
+/* The blinking cursor block in the terminal. */
+.blink { animation: blink 1s steps(2) infinite; }
+
+/* Fade-and-rise, used all over the site: log lines, role text, skill groups and steps. */
+.rise-in { animation: rise .65s cubic-bezier(.2,.8,.2,1) both; }
+.signal-text { color: rgb(var(--signal)); }
+
+/* ── Journey timeline ────────────────────────────────────────────────────── */
+/* Journey.jsx writes --fill (0 to 1) and adds the class "on" to the stops the line has
+   reached. */
+.jtrack { position: absolute; left: 0; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: rgb(var(--line)); }
+.jfill {
+  position: absolute; inset: 0; border-radius: inherit; transform-origin: top; transform: scaleY(var(--fill, 0));
+  background: linear-gradient(rgb(var(--accent)), rgb(var(--signal)));
+}
+
+/* The dot on the line. When its stop is "on" it fills with the accent colour, swells a
+   little and gets a pulsing ring. */
+.jdot {
+  position: absolute; left: -7px; top: 6px; width: 16px; height: 16px; border-radius: 999px;
+  background: rgb(var(--bg)); border: 2px solid rgb(var(--line));
+  transition: background-color .4s, border-color .4s, scale .4s cubic-bezier(.2,.9,.2,1);
+}
+.jdot::after { content: ""; position: absolute; inset: -7px; border-radius: 999px; border: 1px solid rgb(var(--accent)); opacity: 0; }
+.jitem.on .jdot { background: rgb(var(--accent)); border-color: rgb(var(--accent)); scale: 1.18; }
+.jitem.on .jdot::after { opacity: 1; animation: ring 2.8s ease-out infinite; }
+.jwhen { color: rgb(var(--muted)); transition: color .4s; }
+.jitem.on .jwhen { color: rgb(var(--accent)); }
+.jbody { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.jitem:hover .jbody { transform: translateX(6px); }
+
+/* ── Cards, medals and certificates ──────────────────────────────────────── */
+.cert { transition: transform .3s cubic-bezier(.2,.8,.2,1), border-color .3s; }
+.cert:hover { transform: translateY(-4px); }
+.cert-badge { transition: rotate .5s cubic-bezier(.2,.9,.2,1), scale .5s cubic-bezier(.2,.9,.2,1); }
+.cert:hover .cert-badge { rotate: 12deg; scale: 1.12; }
+.medal-wrap { position: relative; display: inline-flex; flex: none; border: 0; background: none; padding: 0; cursor: pointer; }
+.medal-wrap svg { transition: rotate .5s cubic-bezier(.2,.9,.2,1), scale .5s cubic-bezier(.2,.9,.2,1); }
+.medal-wrap:hover svg { rotate: -10deg; scale: 1.08; }
+
+/* The shine on the medal. These numbers place a 31.5px circle exactly over the disc in the
+   SVG (Medal in ui.jsx): the disc has radius 18 in a 64-unit drawing shown at 56px, so its
+   radius is 18 / 64 x 56 = 15.75px, and its centre (32, 40) is 50% across and 62.5% down. */
+.medal-wrap::after {
+  content: ""; position: absolute; left: calc(50% - 15.75px); top: calc(62.5% - 15.75px);
+  width: 31.5px; height: 31.5px; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 36%, rgb(255 255 255 / .65) 50%, transparent 64%) 150% 0 / 250% 100% no-repeat;
+  animation: shine 3.4s ease-in-out infinite;
+}
+
+/* The ranking banner in Certificates: a soft band of light sweeps across it every 5
+   seconds. */
+.rank-banner { position: relative; overflow: hidden; }
+.rank-banner::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(var(--accent) / .16) 50%, transparent 65%);
+  transform: translateX(-120%); animation: sweep 5s ease-in-out infinite;
+}
+
+/* ── Toast, back to top, burst and cursor glow ───────────────────────────── */
+/* The small message at the bottom (App.jsx). It waits below the screen and slides up when
+   the class "toast-on" is added. */
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  transform: translate(-50%, 200%); opacity: 0; transition: transform .4s cubic-bezier(.2,.9,.2,1), opacity .25s;
+  background: rgb(var(--ink)); color: rgb(var(--bg)); padding: 10px 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; pointer-events: none; z-index: 80; white-space: nowrap;
+}
+.toast-on { transform: translate(-50%, 0); opacity: 1; }
+
+/* The back-to-top button: faded out and unclickable until App.jsx adds the class "show".
+   z-index 45 keeps it under Leo (60) and the command menu (70). */
+.totop {
+  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  z-index: 45; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgb(var(--panel)); color: rgb(var(--ink)); cursor: pointer;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / .4);
+  transform: translateY(90px) scale(.8); opacity: 0; pointer-events: none;
+  transition: transform .45s cubic-bezier(.2,.9,.2,1), opacity .3s;
+}
+.totop.show { transform: none; opacity: 1; pointer-events: auto; }
+.totop:hover { color: rgb(var(--accent)); }
+.totop .totop-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.totop .trk { stroke: rgb(var(--line)); }
+
+/* The progress arc. 138.23px is the length of the circle's edge (2 x pi x radius 22). The
+   dash offset hides the part that has not been scrolled yet, using --p (0 to 1). */
+.totop .bar { stroke: rgb(var(--accent)); stroke-dasharray: 138.23px; stroke-dashoffset: calc(138.23px * (1 - var(--p, 0))); }
+
+/* The confetti (lib/burst.js): a zero-size anchor at the centre of the host, with small
+   pieces that fly outwards from it. */
+.burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.burst i {
+  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 2px; background: var(--c);
+  animation: burst .75s cubic-bezier(.1,.7,.3,1) forwards;
+}
+
+/* The light that follows the mouse (CursorGlow.jsx). It sits behind the page (z-index -1).
+   --cx and --cy are its position and --co is its opacity. */
+.cursor-glow {
+  position: fixed; left: 0; top: 0; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%;
+  pointer-events: none; z-index: -1; opacity: var(--co, 0); transition: opacity .5s;
+  background: radial-gradient(circle, rgb(var(--accent) / .13), transparent 62%);
+  transform: translate3d(var(--cx, -999px), var(--cy, -999px), 0); will-change: transform;
+}
+
+/* ── Command palette ─────────────────────────────────────────────────────── */
+/* Markup: components/CommandPalette.jsx. z-index 70 puts the menu above Leo (60), and the
+   toast (80) is above the menu. */
+.pal-back {
+  position: fixed; inset: 0; z-index: 70; display: flex; justify-content: center; align-items: flex-start;
+  padding: calc(env(safe-area-inset-top, 0px) + 11vh) 16px 16px; background: rgb(0 0 0 / .42);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .2s both;
+}
+.pal {
+  width: min(640px, 100%); overflow: hidden; border-radius: 18px; border: 1px solid rgb(var(--line));
+  background: rgb(var(--panel)); box-shadow: 0 40px 90px -30px rgb(0 0 0 / .55); animation: pop .3s cubic-bezier(.2,.9,.2,1) both;
+}
+.pal-input {
+  width: 100%; padding: 17px 20px; font: inherit; font-size: 16px; color: rgb(var(--ink));
+  background: transparent; border: 0; border-bottom: 1px solid rgb(var(--line)); outline: none;
+}
+.pal-list { max-height: min(52vh, 400px); overflow-y: auto; margin: 0; padding: 8px; list-style: none; }
+.pal-group { padding: 10px 12px 4px; font: 600 11px "JetBrains Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: rgb(var(--muted)); }
+.pal-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+  border-radius: 10px; cursor: pointer; color: rgb(var(--ink));
+}
+.pal-item small { font-size: 12px; color: rgb(var(--muted)); }
+
+/* The highlighted row is styled from the ARIA attribute itself, so what screen readers are
+   told and what sighted people see can never disagree. */
+.pal-item[aria-selected="true"] { background: rgb(var(--accent)); color: rgb(var(--onaccent)); }
+.pal-item[aria-selected="true"] small { color: rgb(var(--onaccent) / .8); }
+
+/* ── Scroll-driven reveal (content is readable at rest) ──────────────────── */
+/*
+ * Elements with the class "reveal" fade and rise as they enter the screen.
+ * animation-timeline: view() ties the animation to the element's position in the window
+ * instead of to time, and animation-range says when it plays: from the moment the element
+ * starts to enter until it is about a third (34%) of the way in. --i delays that by a few
+ * percent for each item, so neighbours arrive one after another.
+ * "Readable at rest": the animation starts at 45% opacity, never at 0, and the whole block
+ * sits inside @supports. A browser without scroll-driven animations just shows everything.
+ */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal linear both; animation-timeline: view();
+    animation-range: entry calc(var(--i, 0) * 4%) entry calc(34% + var(--i, 0) * 4%);
+  }
+}
+
+/* ── Circular theme change (View Transitions API) ────────────────────────── */
+/* The browser normally cross-fades between the old and the new page. This switches that off,
+   so the only animation is the expanding circle that toggleTheme() in App.jsx draws over
+   the new page. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* ── Keyframes ───────────────────────────────────────────────────────────── */
+/* Every animation, in one list. The comment above each one says what uses it. */
+/* .live-dot: an expanding pulse that fades out. */
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(var(--signal) / .55); } 70%, 100% { box-shadow: 0 0 0 9px rgb(var(--signal) / 0); } }
+
+/* .roll: the new hero word slides up into its box. */
+@keyframes roll { from { transform: translateY(100%); } to { transform: none; } }
+
+/* .pipe-node.agent: the border lights up and the node slides right a little, then rests. */
+@keyframes lit {
+  0% { border-color: rgb(var(--line)); transform: none; box-shadow: none; }
+  6%, 24% { border-color: rgb(var(--accent)); transform: translateX(8px); box-shadow: 0 0 0 4px rgb(var(--accent) / .14), 0 14px 30px -16px rgb(var(--accent) / .7); }
+  32%, 100% { border-color: rgb(var(--line)); transform: none; box-shadow: none; }
+}
+
+/* .pipe-node.modern: a green glow near the end of the loop, when the new code arrives. */
+@keyframes arrive {
+  0%, 70% { border-color: rgb(var(--line)); box-shadow: none; }
+  78%, 94% { border-color: rgb(var(--signal)); box-shadow: 0 0 0 5px rgb(var(--signal) / .16), 0 0 34px rgb(var(--signal) / .35); }
+  100% { border-color: rgb(var(--line)); box-shadow: none; }
+}
+
+/* .pipe-link i: a dot travels down a connector in the hero preview. */
+@keyframes flowdot { 0% { transform: translateY(-13px); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translateY(13px); opacity: 0; } }
+
+/* .flow-link i on phones: a packet travels down a connector. */
+@keyframes packet-y { 0% { transform: translateY(-15px); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translateY(15px); opacity: 0; } }
+
+/* .flow-link i from 1024px up: the packet travels across instead. */
+@keyframes packet-x { 0% { transform: translateX(-20px); opacity: 0; } 20%, 80% { opacity: 1; } 100% { transform: translateX(20px); opacity: 0; } }
+
+/* .blink: the terminal cursor (Leo's typing cursor uses it too). */
+@keyframes blink { 50% { opacity: 0; } }
+
+/* .jitem.on .jdot::after: the pulse around a lit timeline dot. */
+@keyframes ring { from { transform: scale(.4); opacity: .8; } to { transform: scale(1.3); opacity: 0; } }
+
+/* .rise-in: fade in while moving up 14px. Also used by Leo's messages. */
+@keyframes rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+
+/* .enter: the hero entrance, from blurred to sharp. */
+@keyframes enter { from { opacity: 0; translate: 0 22px; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
+
+/* .nl: each letter of the name rises, straightens and sharpens. */
+@keyframes letter { from { opacity: 0; transform: translateY(55%) rotate(8deg) scale(.9); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* .word: each word of a summary rises and sharpens. */
+@keyframes word { from { opacity: 0; transform: translateY(.6em); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* .nl: slides the gradient band through the letters. */
+@keyframes sheen { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+
+/* .hero-grid: moves the graph paper one cell (32px) diagonally, so the loop is seamless. */
+@keyframes drift { to { transform: translate(32px, 32px); } }
+
+/* .blob-a and .blob-c: slow wandering. */
+@keyframes float-a { 50% { transform: translate(46px, 34px) scale(1.12); } }
+
+/* .blob-b: the same, in the opposite direction. */
+@keyframes float-b { 50% { transform: translate(-40px, -30px) scale(1.1); } }
+
+/* .hero-bob: the pipeline card floats up and down. */
+@keyframes bob { 50% { transform: translateY(-8px); } }
+
+/* .glow-border: turns --angle (registered with @property above) through a full circle. */
+@keyframes angle { to { --angle: 360deg; } }
+
+/* .marquee-track: slides the track left by half its width (see Ticker.jsx). */
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* The spinner around the working stop of the Nexora diagram. */
+@keyframes rot { to { transform: rotate(360deg); } }
+
+/* The tick badge that appears on a finished stop. */
+@keyframes pop-in { from { scale: 0; } to { scale: 1; } }
+
+/* .medal-wrap::after: a band of light sweeps over the medal. */
+@keyframes shine { 0%, 40% { background-position: 150% 0; } 80%, 100% { background-position: -50% 0; } }
+
+/* .rank-banner::before: a band of light sweeps across the ranking banner. */
+@keyframes sweep { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+/* .pal-back (the menu backdrop) and Leo's "waking up" note. */
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* .pal (the command menu) and Leo's chat window: drop in with a tiny scale. */
+@keyframes pop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* .burst i: a confetti piece flies out to (--x, --y), spins by --r and fades. */
+@keyframes burst {
+  from { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(.4); opacity: 0; }
+}
+
+/* .reveal: used by the scroll-driven reveal above. */
+@keyframes reveal { from { opacity: .45; translate: 0 38px; scale: .985; } to { opacity: 1; translate: 0 0; scale: 1; } }
+
+/* ── Reduced motion and small screens ────────────────────────────────────── */
+/*
+ * Visitors who ask their system for less motion get no animations and no transitions at
+ * all (!important beats every rule above). The marquee becomes a row they can scroll by
+ * hand, and its fading edges are removed. lib/env.js makes the JavaScript effects stand
+ * down too.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+  .marquee { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+}
+
+/* On phones the hero is narrow, so the third colour blob would muddy the first one. */
+@media (max-width: 767px) {
+  .blob-c { display: none; }
+}
+
+/* Journey: on wide screens the stops alternate left and right of the line. */
+@media (min-width: 768px) {
+  .jtrack { left: 50%; margin-left: -1px; }
+  .jdot { left: calc(50% - 8px); }
+  .jitem[data-side="left"]:hover .jbody { transform: translateX(-6px); }
+}

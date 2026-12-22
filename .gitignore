@@ -1,0 +1,23 @@
+# .gitignore - files git must NOT upload.
+
+# ── Secrets: never commit these ──────────────────────────────────────────────
+# .env holds your API key. The template .env.example has no secrets, so it IS kept.
+.env
+.env.*
+!.env.example
+
+# ── Dependencies and build output (they can be recreated) ────────────────────
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# ── Editor and operating-system clutter ──────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
