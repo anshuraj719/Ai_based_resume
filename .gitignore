@@ -4,7 +4,7 @@
 # .env holds your API key. The template .env.example has no secrets, so it IS kept.
 .env
 .env.*
-!.env.example
+.env.example
 
 # ── Dependencies and build output (they can be recreated) ────────────────────
 node_modules/
